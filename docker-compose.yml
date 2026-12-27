@@ -1,0 +1,12 @@
+services:
+  api:
+    build: ./backend
+    ports:
+      - "8000:8000"
+    environment:
+      SECRET_KEY: ${SECRET_KEY:-troque-esta-chave}
+      SEED_DEMO: "1"
+    volumes:
+      - dados:/dados
+volumes:
+  dados:

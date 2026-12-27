@@ -1,88 +1,94 @@
-# README.md
+# CMEI Conecta
 
-## 📱 App CMEI - Comunicação Digital com Famílias
+**A agenda da creche no celular da família.** Protótipo de app para CMEIs (Centros Municipais de Educação Infantil) trocarem a agenda de papel por um canal digital: a equipe publica avisos e registra a rotina e a saúde de cada criança, e cada família vê só o que é dos seus filhos.
 
-Este projeto é um aplicativo mobile com backend em Python que visa substituir a agenda física usada por creches públicas (CMEIs), facilitando a comunicação entre profissionais da educação e famílias das crianças matriculadas.
+[![CI](https://github.com/lucasmsorrentino/appCreche/actions/workflows/ci.yml/badge.svg)](https://github.com/lucasmsorrentino/appCreche/actions/workflows/ci.yml)
 
----
+**▶ [Abrir a demonstração](https://lucasmsorrentino.github.io/appCreche/)** — roda no navegador, com dados fictícios. Escolha um perfil na tela de entrada.
 
-### 🚀 Funcionalidades
-- Login para pais e profissionais
-- Publicação de avisos e recados
-- Registro da rotina da criança (alimentação, sono, atividades)
-- Notificações de saúde (medicação, doenças)
-- Consulta ao calendário escolar e cardápio
-- Notificações push (em planejamento)
+![Telas do app: entrada, avisos, rotina, saúde e agenda](docs/capturas/telas.png)
 
----
+Nasceu como trabalho de extensão universitária, para a inclusão digital de famílias atendidas por creches públicas.
 
-### 🧱 Tecnologias Utilizadas
-- **Backend**: FastAPI (Python)
-- **Banco de Dados**: SQLite com SQLModel
-- **Autenticação**: JWT com python-jose e passlib
-- **Notificações**: Firebase Cloud Messaging (planejado)
-- **Frontend (mobile)**: Flutter (Dart)
-- **Hospedagem**: Railway / Render / Heroku (em definição)
+## O que o app faz
 
----
+| Perfil | Pode |
+|---|---|
+| **Responsável** | ver os avisos gerais e os da turma dos filhos, a rotina do dia (alimentação, sono, atividades), os registros de saúde e a agenda |
+| **Educador(a)** | tudo acima para todas as crianças, mais publicar e apagar avisos, registrar rotina e saúde e marcar eventos |
+| **Direção** | tudo acima, mais cadastrar famílias e crianças e ligar cada criança aos responsáveis |
 
-### 🏗️ Estrutura do Projeto
-```
-app-creche/
-├── backend/
-│   ├── main.py
-│   ├── models.py
-│   ├── auth.py
-│   ├── routes/
-│   ├── database/
-│   └── requirements.txt
-├── frontend/
-│   └── flutter_project/
-├── planning.md
-├── task.md
-└── README.md
+As permissões ficam na API, não só nas telas: uma família que tentar abrir a ficha de outra criança recebe "não encontrada".
+
+## Arquitetura
+
+```mermaid
+flowchart LR
+    app["App Flutter<br/>Android, iOS e web"] -- HTTPS + JWT --> api["API FastAPI"]
+    api --> db[(SQLite / PostgreSQL<br/>via SQLModel)]
+    app -. sem API_URL .-> demo["Modo demonstração<br/>dados em memória"]
 ```
 
-## 🚧 Status do MVP
-- CRUD de avisos sem autenticação
-- Configuração de CORS no backend
-- Bypass de login para fluxo rápido (Device Preview)
-- Integração com Device Preview para testes de UI
-- Ajustes de responsividade na UI (login e calendário)
-- Remoção de botão duplicado na tela de avisos
+| Parte | Tecnologia | Onde |
+|---|---|---|
+| API | FastAPI, SQLModel, JWT (PyJWT), senhas com bcrypt | [`backend/app`](backend/app) |
+| Regras de acesso | dependências do FastAPI por perfil e por vínculo com a criança | [`backend/app/deps.py`](backend/app/deps.py) |
+| App | Flutter (Material 3), Provider, http | [`app/lib`](app/lib) |
+| Modo demonstração | repositório em memória com as mesmas regras da API | [`app/lib/data/demo_repositorio.dart`](app/lib/data/demo_repositorio.dart) |
+| Testes | pytest (16) e flutter test (9) | [`backend/tests`](backend/tests), [`app/test`](app/test) |
 
----
+## Como rodar
 
-### ⚙️ Instalação e Execução do Backend
+### API
+
 ```bash
-# Clonar repositório
-$ git clone https://github.com/seu-usuario/app-creche.git
-$ cd app-creche/backend
-
-# Criar ambiente virtual
-$ python -m venv venv
-$ source venv/bin/activate  # ou venv\Scripts\activate no Windows
-
-# Instalar dependências
-$ pip install -r requirements.txt
-
-# Rodar o servidor
-$ uvicorn main:app --reload
+cd backend
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements-dev.txt
+cp .env.example .env          # troque a SECRET_KEY
+uvicorn app.main:app --reload
 ```
 
----
+A documentação interativa fica em <http://localhost:8000/docs>. Com `SEED_DEMO=1`, a primeira execução cria três contas fictícias, todas com a senha `demo1234`: `direcao@exemplo.org`, `helena@exemplo.org` e `carla@exemplo.org`.
 
-### 🤝 Contribuição
-Pull requests são bem-vindos! Sinta-se à vontade para abrir issues com dúvidas ou sugestões.
+Ou com Docker: `docker compose up --build`.
 
----
+### App
 
-### 📄 Licença
-MIT. Livre para uso, modificação e distribuição.
+```bash
+cd app
+flutter pub get
+flutter run                                              # modo demonstração
+flutter run --dart-define=API_URL=http://10.0.2.2:8000   # emulador Android ligado à API local
+```
 
----
+### Testes
 
-### 👨‍👩‍👧 Público-Alvo
-- CMEIs e escolas públicas
-- Pais/responsáveis por crianças
-- Profissionais da educação infantil
+```bash
+cd backend && pytest -q
+cd app && flutter test test
+```
+
+## Endpoints principais
+
+| Método e rota | Quem | O que faz |
+|---|---|---|
+| `POST /token` | todos | entra com e-mail e senha e recebe o token |
+| `GET /eu` | todos | dados de quem está logado |
+| `GET /criancas` | todos | crianças visíveis para o perfil |
+| `GET, POST /criancas/{id}/rotinas` | ver: família e equipe · registrar: equipe | rotina do dia |
+| `GET, POST /criancas/{id}/saude` | ver: família e equipe · registrar: equipe | medicação, sintomas e observações |
+| `GET, POST /avisos` · `PATCH, DELETE /avisos/{id}` | ver: todos · escrever: equipe | avisos gerais ou por turma |
+| `GET, POST /eventos` | ver: todos · criar: equipe | agenda da creche |
+| `POST /usuarios` · `POST /criancas` · `PUT /criancas/{id}/responsaveis/{uid}` | direção | cadastro de famílias |
+
+## Próximos passos
+
+- Notificação no celular quando sair um aviso ou um registro de saúde (Firebase Cloud Messaging).
+- Cardápio da semana e confirmação de leitura dos avisos.
+- Telas de cadastro para a direção no próprio app (hoje o cadastro é pela API).
+- Migrações de banco com Alembic e deploy da API.
+
+## Licença
+
+MIT.
